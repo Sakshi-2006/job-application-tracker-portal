@@ -1,0 +1,52 @@
+import { betterAuth } from 'better-auth'
+import { nextCookies } from 'better-auth/next-js'
+import { pool } from '@/lib/db'
+
+const isDevelopment = process.env.NODE_ENV === 'development'
+
+function toOrigin(value: string | undefined) {
+  if (!value) return undefined
+  return /^https?:\/\//.test(value) ? value : `https://${value}`
+}
+
+function originsOf(...values: (string | undefined)[]) {
+  return values.map(toOrigin).filter((origin): origin is string => Boolean(origin))
+}
+
+const baseURL =
+  process.env.BETTER_AUTH_URL ??
+  toOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL) ??
+  toOrigin(process.env.VERCEL_URL) ??
+  process.env.V0_RUNTIME_URL
+
+const trustedOrigins = isDevelopment
+  ? originsOf(
+      'http://localhost:3000',
+      process.env.V0_RUNTIME_URL,
+      process.env.V0_DEV_APP_URL,
+      process.env.V0_BUILD_URL,
+      process.env.V0_SANDBOX_URL,
+    )
+  : originsOf(process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL)
+
+export const auth = betterAuth({
+  database: pool,
+  baseURL,
+  trustedOrigins,
+  emailAndPassword: {
+    enabled: true,
+  },
+  ...(isDevelopment
+    ? {
+        advanced: {
+          // Required by the cross-site v0 preview iframe. Without these
+          // attributes, login succeeds but the next request appears signed out.
+          defaultCookieAttributes: {
+            sameSite: 'none' as const,
+            secure: true,
+          },
+        },
+      }
+    : {}),
+  plugins: [nextCookies()],
+})
