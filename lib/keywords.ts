@@ -24,6 +24,7 @@ const SKILL_TERMS = [
   'FastAPI',
   'SQL',
   'PostgreSQL',
+  'Postgres',
   'MySQL',
   'MongoDB',
   'Redis',
